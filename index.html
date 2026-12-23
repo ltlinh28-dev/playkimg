@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>English 6 Quest • Global Success Unit 4 & 5</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./config.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -113,6 +111,10 @@
 
       <!-- Right Controls -->
       <div class="flex items-center gap-2 flex-wrap">
+        <!-- Background Music Control -->
+        <button id="btn-background-music" onclick="toggleBackgroundMusic()" title="Bật/Tắt nhạc nền YouTube"
+          class="chunky-btn bg-indigo-100 hover:bg-indigo-200 px-2.5 py-1 rounded-xl text-xs font-bold">🎵 Nhạc nền</button>
+
         <!-- Sound Control -->
         <div class="flex items-center gap-1.5 bg-slate-100 border-2 border-slate-800 rounded-xl px-2.5 py-1">
           <button id="btn-sound-toggle" onclick="sound.toggle()" title="Bật/Tắt âm thanh" class="text-base leading-none">🔊</button>
@@ -471,14 +473,9 @@
     // 4. DATA STORE (Per-Student Isolation + Local Fallback)
     // =========================================================================
     const STORAGE_KEY = 'english6_quest_v1_data';
-    // Điền Project URL và anon key của Supabase tại đây. Tuyệt đối không dùng service_role key.
-    const SUPABASE_CONFIG = window.QUEST_SUPABASE_CONFIG || { url: 'https://YOUR_PROJECT_ID.supabase.co', anonKey: 'YOUR_SUPABASE_ANON_KEY' };
-    let supabaseClient = null;
-    function initSupabase() {
-      if (!window.supabase || SUPABASE_CONFIG.url.includes('YOUR_PROJECT_ID') || SUPABASE_CONFIG.anonKey.includes('YOUR_')) return false;
-      if (!supabaseClient) supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
-      return true;
-    }
+    // Đăng nhập giáo viên offline/demo. Lưu ý: thông tin này nằm trong mã nguồn
+    // phía trình duyệt, không phải cơ chế bảo mật thực sự nếu website công khai.
+    const TEACHER_LOGIN = { username: 'giaovien123', password: 'giaovien123' };
 
     const DEFAULT_SHOP_ITEMS = [
       // Character Shop
@@ -704,29 +701,13 @@
     // 5. APP ROUTER & HEADER
     // =========================================================================
     const app = {
-      async init() {
+      init() {
         confetti.init();
         loadDB();
         document.getElementById('header-logo').innerHTML = renderPixelAvatarSVG({ bodyColor: '#F59E0B', hat: 'crown', expression: 'happy' }, 34);
-        if (initSupabase()) {
-          try {
-            const { data: { session } } = await supabaseClient.auth.getSession();
-            if (session?.user) {
-              const { data: profile } = await supabaseClient.from('profiles')
-                .select('id, display_name, role').eq('id', session.user.id).maybeSingle();
-              if (profile?.role === 'teacher') {
-                state.user = { id: session.user.id, name: profile.display_name || session.user.email, role: 'teacher', email: session.user.email };
-                this.navigate('teacher'); return;
-              }
-            }
-          } catch (err) { console.error('Supabase session restore:', err); }
-        }
         this.navigate('auth');
       },
-      async logout() {
-        if (supabaseClient && state.user?.role === 'teacher') {
-          try { await supabaseClient.auth.signOut(); } catch (err) { console.error(err); }
-        }
+      logout() {
         state.user = null;
         if (state.examState?.timer) clearInterval(state.examState.timer);
         if (state.activeGame?.timer) clearInterval(state.activeGame.timer);
@@ -859,18 +840,18 @@
               <span class="text-2xl">👩‍🏫</span>
               <h2 class="font-fun text-xl font-bold text-slate-900">Khu vực Giáo viên</h2>
             </div>
-            <p class="text-xs text-slate-600 mb-4">Đăng nhập bằng email và mật khẩu giáo viên đã được cấp trong Supabase. Không sử dụng tài khoản mặc định trong mã nguồn.</p>
+            <p class="text-xs text-slate-600 mb-4">Đăng nhập khu vực quản trị giáo viên.</p>
             <div class="space-y-3">
               <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Email giáo viên</label>
-                <input id="login-t-id" type="email" value="" placeholder="giaovien@truong.edu.vn" autocomplete="username" class="w-full border-2 border-slate-800 rounded-xl px-3 py-2 bg-white" />
+                <label class="block text-xs font-bold text-slate-600 mb-1">Tên tài khoản</label>
+                <input id="login-t-id" type="text" value="" placeholder="Nhập tên tài khoản" autocomplete="username" class="w-full border-2 border-slate-800 rounded-xl px-3 py-2 bg-white" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Mật khẩu</label>
-                <input id="login-t-pin" type="password" value="" placeholder="Mật khẩu Supabase Auth" autocomplete="current-password" class="w-full border-2 border-slate-800 rounded-xl px-3 py-2 bg-white" />
+                <input id="login-t-pin" type="password" value="" placeholder="Nhập mật khẩu" autocomplete="current-password" class="w-full border-2 border-slate-800 rounded-xl px-3 py-2 bg-white" />
               </div>
               <button onclick="handleTeacherLogin()" class="w-full chunky-btn bg-amber-400 hover:bg-amber-500 text-slate-900 font-fun font-bold py-2.5 rounded-xl text-base">Đăng nhập Giáo viên</button>
-              <p class="text-[11px] text-slate-500">Cần cấu hình Supabase trước khi đăng nhập. Chỉ tài khoản được cấp role teacher mới vào được Teacher Dashboard.</p>
+              <p class="text-[11px] text-amber-700">Lưu ý: đăng nhập mặc định phù hợp bản demo/nội bộ; không dùng mật khẩu này cho website công khai.</p>
             </div>
           </div>
         </div>
@@ -916,24 +897,18 @@
       app.navigate('hub');
     }
 
-    async function handleTeacherLogin() {
-      const email = document.getElementById('login-t-id').value.trim();
+    function handleTeacherLogin() {
+      const username = document.getElementById('login-t-id').value.trim();
       const password = document.getElementById('login-t-pin').value;
-      if (!email || !password) return showToast('Vui lòng nhập email và mật khẩu.', 'warn');
-      if (!initSupabase()) return showToast('Chưa cấu hình Supabase trong SUPABASE_CONFIG.', 'error');
-      try {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        const { data: profile, error: profileError } = await supabaseClient.from('profiles')
-          .select('id, display_name, role').eq('id', data.user.id).maybeSingle();
-        if (profileError) throw profileError;
-        if (!profile || profile.role !== 'teacher') {
-          await supabaseClient.auth.signOut();
-          throw new Error('Tài khoản này chưa được cấp quyền giáo viên.');
-        }
-        state.user = { id: data.user.id, name: profile.display_name || email, role: 'teacher', email };
-        sound.correct(); showToast('Đăng nhập giáo viên thành công!', 'success'); app.navigate('teacher');
-      } catch (err) { sound.wrong(); showToast(err.message || 'Không thể đăng nhập.', 'error'); }
+      if (!username || !password) return showToast('Vui lòng nhập tên tài khoản và mật khẩu.', 'warn');
+      if (username !== TEACHER_LOGIN.username || password !== TEACHER_LOGIN.password) {
+        sound.wrong();
+        return showToast('Tên tài khoản hoặc mật khẩu chưa chính xác.', 'error');
+      }
+      state.user = { id: 'teacher_default', name: 'Giáo viên', role: 'teacher' };
+      sound.correct();
+      showToast('Đăng nhập giáo viên thành công!', 'success');
+      app.navigate('teacher');
     }
 
     function renderStudentHub(container) {
@@ -2367,8 +2342,46 @@
         </div>`;
     }
 
+    let backgroundMusicEnabled = false;
+    function toggleBackgroundMusic(forceState) {
+      const panel = document.getElementById('music-player-panel');
+      const frame = document.getElementById('youtube-music-frame');
+      const button = document.getElementById('btn-background-music');
+      const shouldPlay = typeof forceState === 'boolean' ? forceState : !backgroundMusicEnabled;
+      backgroundMusicEnabled = shouldPlay;
+      if (shouldPlay) {
+        panel.classList.remove('hidden');
+        frame.innerHTML = `<iframe
+          width="100%" height="100%"
+          src="https://www.youtube-nocookie.com/embed/XN41UJ7EZ4E?autoplay=1&controls=1&loop=1&playlist=XN41UJ7EZ4E&playsinline=1&rel=0"
+          title="Nhạc nền English 6 Quest" frameborder="0"
+          allow="autoplay; encrypted-media; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+        button.classList.add('bg-indigo-300');
+        button.textContent = '🎵 Đang mở nhạc';
+      } else {
+        panel.classList.add('hidden');
+        frame.innerHTML = '';
+        button.classList.remove('bg-indigo-300');
+        button.textContent = '🎵 Nhạc nền';
+      }
+    }
+
     // Boot App
     window.addEventListener('DOMContentLoaded', () => app.init());
   </script>
+
+  <!-- YouTube background music player: starts only after the visitor presses the music button. -->
+  <div id="music-player-panel" class="hidden fixed bottom-4 right-4 z-[9997] w-[min(92vw,360px)] chunky-card bg-white p-2">
+    <div class="flex items-center justify-between gap-2 px-1 pb-2">
+      <span class="font-fun font-bold text-sm">🎵 Nhạc nền English 6 Quest</span>
+      <button onclick="toggleBackgroundMusic(false)" class="rounded-lg bg-rose-100 px-2 py-1 text-xs font-bold">Tắt ✕</button>
+    </div>
+    <div id="youtube-music-frame" class="aspect-video overflow-hidden rounded-lg bg-slate-100 flex items-center justify-center text-xs text-slate-500">
+      Nhấn “Nhạc nền” để phát nhạc.
+    </div>
+    <p class="text-[10px] text-slate-500 mt-1">Trình phát YouTube • Có thể cần nhấn Play tùy cài đặt trình duyệt.</p>
+  </div>
+
 </body>
 </html>
