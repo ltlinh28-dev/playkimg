@@ -1,8 +1,0 @@
-Sau khi push repository:
-1. GitHub repository -> Settings -> Secrets and variables -> Actions -> Variables.
-2. Add repository variable SUPABASE_URL = Project URL.
-3. Add repository variable SUPABASE_ANON_KEY = anon/publishable client key.
-4. Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
-5. Push lên branch main hoặc chạy workflow Deploy English 6 Quest to GitHub Pages.
-
-Chỉ đặt URL và khóa client công khai tại Variables. Không đặt service_role/secret key vào workflow.
