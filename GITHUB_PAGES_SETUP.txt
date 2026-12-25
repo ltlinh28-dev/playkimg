@@ -1,0 +1,8 @@
+ENGLISH 6 QUEST – GITHUB PAGES
+
+1. Giải nén ZIP và upload TOÀN BỘ nội dung bên trong thư mục dự án lên repository GitHub (nhánh main).
+2. Mở Settings -> Pages.
+3. Ở Build and deployment, chọn Source: GitHub Actions.
+4. Workflow .github/workflows/deploy-pages.yml sẽ tự chạy khi push lên main.
+5. Chờ Actions báo thành công rồi mở URL Pages.
+6. Muốn dùng phòng trực tuyến: làm theo mục Firebase trong README.md và điền firebase-config.js.

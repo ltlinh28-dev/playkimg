@@ -1,0 +1,35 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Bảng trắng – English 6 Quest</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><script src="./firebase-config.js"></script>
+<style>body{font:16px system-ui;background:#eef2ff;color:#1e1b4b;margin:12px auto;max-width:900px;padding:0 10px}button,input,textarea{font:inherit;padding:6px 10px;border:2px solid #1e1b4b;border-radius:10px}canvas{width:100%;background:#fff;border:2px solid #1e1b4b;border-radius:12px;touch-action:none}textarea{width:100%;box-sizing:border-box}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}#grid>div{background:#fff;border:2px solid #1e1b4b;border-radius:12px;padding:6px}#grid img{width:100%;cursor:zoom-in}.big{grid-column:1/-1}.hide{display:none}</style></head><body>
+<h2>Bảng trắng lớp học</h2><p id="msg"></p>
+<div id="join">Mã phòng <input id="room" size="6"> Tên <input id="name"> <button onclick="join()">Học sinh vào lớp</button><hr>Giáo viên: mật khẩu <input id="pw" type="password"> <button onclick="teach()">Mở lớp</button></div>
+<div id="app" class="hide"><h3 id="title"></h3><p id="q"></p>
+<div id="tools" class="hide"><input id="ask" placeholder="Câu hỏi gửi cả lớp"> <button onclick="T.child('q').set(ask.value)">Gửi</button> Ảnh bài học <input type="file" accept="image/*" onchange="setBg(this.files[0])"></div>
+<img id="tview" class="hide" alt="Bảng của giáo viên" style="width:100%">
+<p><button onclick="tool='pen'">Bút</button> <button onclick="tool='erase'">Tẩy</button> <button onclick="tool='text'">Chữ</button> <button onclick="clearInk()">Xóa bảng</button> <input type="color" id="color" value="#e11d48"></p>
+<canvas id="cv" width="800" height="500"></canvas>
+<div id="stu" class="hide"><textarea id="ans" placeholder="Gõ câu trả lời"></textarea><button onclick="S.child('text').set(ans.value)">Gửi câu trả lời</button><p id="note"></p></div>
+<div id="grid"></div></div>
+<script>
+const cfg=window.ENGLISH6_FIREBASE_CONFIG,$=id=>document.getElementById(id),x=cv.getContext('2d');
+let tool='pen',T,S,bg=null,last=null;const ink=document.createElement('canvas');ink.width=800;ink.height=500;const k=ink.getContext('2d');
+const ready=cfg&&!String(cfg.apiKey).includes('YOUR_');
+if(ready)firebase.initializeApp(cfg);else msg.textContent='Cần điền firebase-config.js thì bảng trắng mới hoạt động.';
+function paint(){x.clearRect(0,0,800,500);if(bg){const r=Math.min(800/bg.width,500/bg.height);x.drawImage(bg,0,0,bg.width*r,bg.height*r)}x.drawImage(ink,0,0)}
+function send(){if(S)S.child('img').set(cv.toDataURL('image/jpeg',.6));else if(T)T.child('img').set(cv.toDataURL('image/jpeg',.6))}
+const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*500/r.height]};
+cv.onpointerdown=e=>{const p=pos(e);if(tool=='text'){const t=prompt('Nhập chữ');if(t){k.globalCompositeOperation='source-over';k.fillStyle=color.value;k.font='28px system-ui';k.fillText(t,...p);paint();send()}return}last=p;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!last)return;const p=pos(e);k.globalCompositeOperation=tool=='erase'?'destination-out':'source-over';k.strokeStyle=color.value;k.lineWidth=tool=='erase'?30:4;k.lineCap='round';k.beginPath();k.moveTo(...last);k.lineTo(...p);k.stroke();last=p;paint()};
+cv.onpointerup=cv.onpointercancel=()=>{if(last){last=null;send()}};
+function clearInk(){k.clearRect(0,0,800,500);paint();send()}
+function setBg(f){if(!f)return;bg=new Image();bg.onload=()=>{paint();send()};bg.src=URL.createObjectURL(f)}
+function show(code){$('join').className='hide';$('app').className='';title.textContent='Mã phòng: '+code;paint()}
+const fail=e=>msg.textContent='Không kết nối được: '+e.message;
+async function teach(){if(!ready)return;try{await firebase.auth().signInWithEmailAndPassword(cfg.teacherEmail,pw.value);
+const code=String(Math.floor(1000+Math.random()*9000)),R=firebase.database().ref('board/'+code);T=R.child('teacher');await T.set({q:''});show(code);tools.className='';
+R.child('students').on('value',s=>{const all=s.val()||{};for(const[id,v]of Object.entries(all)){let d=$('s_'+id);if(!d){d=document.createElement('div');d.id='s_'+id;d.innerHTML='<b></b><p></p><img alt=""><input placeholder="Nhận xét, Enter để gửi">';d.querySelector('img').onclick=()=>d.classList.toggle('big');d.querySelector('input').onchange=e=>R.child('students/'+id+'/note').set(e.target.value);grid.appendChild(d)}d.querySelector('b').textContent=v.name||'';d.querySelector('p').textContent=v.text||'';if(v.img&&v.img.startsWith('data:image/'))d.querySelector('img').src=v.img}},fail)}catch(e){fail(e)}}
+async function join(){if(!ready)return;const code=room.value.trim(),nm=$('name').value.trim();if(!/^\d{4}$/.test(code)||!nm)return msg.textContent='Nhập mã 4 số và tên của em.';
+try{const a=firebase.auth();if(!a.currentUser)await a.signInAnonymously();const R=firebase.database().ref('board/'+code),snap=await R.child('teacher').once('value');if(!snap.exists())return msg.textContent='Không thấy phòng này.';
+S=R.child('students/'+a.currentUser.uid);await S.set({name:nm});show(code);stu.className='';tview.className='';
+R.child('teacher').on('value',s=>{const v=s.val()||{};q.textContent=v.q||'';if(v.img)tview.src=v.img},fail);S.child('note').on('value',s=>note.textContent=s.val()?'Nhận xét: '+s.val():'')}catch(e){fail(e)}}
+</script></body></html>
